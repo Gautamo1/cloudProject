@@ -1,11 +1,11 @@
 # AWS High-Availability Web App Demo
 
-A minimal, beginner-friendly demo of a fault-tolerant web application on AWS using:
+This is a simple demo showing how to build a reliable web app on AWS that stays online even if one server fails. Here's what we use:
 
-- 2 × EC2 instances (Amazon Linux 2 + Nginx) in **separate Availability Zones**
-- **Application Load Balancer** with round-robin routing
-- **Target group** with HTTP health checks (GET /, threshold: 2 checks)
-- **Security groups** — EC2 instances only accept traffic from the ALB SG
+- **2 web servers** (Amazon Linux 2 with Nginx) running in different data centers
+- **A load balancer** that splits traffic between both servers
+- **Health checks** that automatically stop sending traffic to a server if it goes down
+- **Network rules** that keep the web servers locked down and only talking to the load balancer
 
 ---
 
@@ -26,84 +26,6 @@ A minimal, beginner-friendly demo of a fault-tolerant web application on AWS usi
   └──────────────┘   └──────────────┘
          └──────── VPC ──────────┘
 ```
-
----
-
-## Files
-
-```
-aws-ha-demo/
-├── README.md
-├── scripts/
-│   ├── userdata1.sh   # Nginx install + index page for Instance 1
-│   ├── userdata2.sh   # Nginx install + index page for Instance 2
-│   ├── setup.sh       # AWS CLI: creates all resources
-│   ├── teardown.sh    # AWS CLI: destroys all resources
-│   └── test.sh        # Round-robin + failover tests
-```
-
----
-
-## Setup — AWS CLI
-
-```bash
-chmod +x scripts/*.sh
-
-# Replace with your real IDs
-./scripts/setup.sh vpc-xxxxxxxx subnet-aaaa111 subnet-bbbb222
-
-# Run tests
-./scripts/test.sh
-
-# Tear down
-./scripts/teardown.sh
-```
-
----
-
-## Security Group Rules
-
-| SG            | Direction | Port | Source        |
-|---------------|-----------|------|---------------|
-| `alb-sg`      | Inbound   | 80   | 0.0.0.0/0     |
-| `alb-sg`      | Outbound  | All  | 0.0.0.0/0     |
-| `ec2-web-sg`  | Inbound   | 80   | `alb-sg` only |
-| `ec2-web-sg`  | Outbound  | All  | 0.0.0.0/0     |
-
----
-
-## Testing High Availability
-
-**Round-robin:**
-```bash
-for i in {1..6}; do curl -s http://<ALB_DNS> | grep "Served by"; done
-# Expected: alternating Instance 1 / Instance 2
-```
-
-**Simulate failure:**
-```bash
-aws ec2 stop-instances --instance-ids <INSTANCE_1_ID>
-sleep 70
-for i in {1..4}; do curl -s http://<ALB_DNS> | grep "Served by"; done
-# Expected: all responses from Instance 2 — zero downtime
-```
-
-**Recovery:**
-```bash
-aws ec2 start-instances --instance-ids <INSTANCE_1_ID>
-sleep 90
-for i in {1..6}; do curl -s http://<ALB_DNS> | grep "Served by"; done
-# Expected: alternating again
-```
-
----
-
-## Cost Warning
-
-Always run `terraform destroy` or `teardown.sh` when finished to avoid ongoing charges (~$0.032/hr while running).
-
----
-
 ## Manual Setup (AWS Console)
 
 If you prefer to create resources manually through the AWS console, follow these steps:
